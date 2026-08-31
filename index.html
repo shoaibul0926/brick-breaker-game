@@ -362,7 +362,9 @@
       osc.stop(audioCtx.currentTime + duration);
     } catch (e) { /* audio unavailable, ignore */ }
   }
-  const sfxClick = () => beep(500, 0.08, 'square', 0.08, 800);
+  // Synthwave arcade identity: punchy layered stabs (sub-thump + bright square)
+  // instead of a single up-glide blip, so the UI reads as a distinct "instrument".
+  const sfxClick = () => { beep(140, 0.05, 'square', 0.08); beep(660, 0.07, 'square', 0.09, 420); };
   const sfxWall = () => beep(300, 0.05, 'triangle', 0.06, 200);
   const sfxPaddle = () => beep(220, 0.07, 'square', 0.09, 440);
   const sfxBrick = (hue) => beep(300 + hue, 0.08, 'square', 0.08, 700 + hue);
@@ -370,6 +372,28 @@
   const sfxLifeLost = () => beep(200, 0.25, 'sawtooth', 0.14, 60);
   const sfxLevelUp = () => { beep(440, 0.1, 'square', 0.09, 660); beep(660, 0.12, 'square', 0.09, 880); };
   const sfxGameOver = () => beep(180, 0.5, 'sawtooth', 0.15, 40);
+
+  // ---------- background music: driving synthwave loop ----------
+  // A steady 16-step sawtooth bassline (0 = rest) with a bright square lead
+  // accent every 8 steps, low in the mix so it sits under gameplay SFX.
+  const MUSIC_BASS = [110, 110, 0, 110, 146.83, 0, 110, 130.81, 110, 110, 0, 110, 164.81, 0, 130.81, 0];
+  let musicTimer = null;
+  let musicStep = 0;
+  function musicStepFn() {
+    const note = MUSIC_BASS[musicStep % MUSIC_BASS.length];
+    if (note > 0) beep(note, 0.11, 'sawtooth', 0.045, note * 0.98);
+    if (musicStep % 8 === 4 && note > 0) beep(note * 4, 0.06, 'square', 0.022, note * 4 * 1.05);
+    musicStep++;
+  }
+  function startMusic() {
+    stopMusic();
+    musicStep = 0;
+    musicStepFn();
+    musicTimer = setInterval(musicStepFn, 140);
+  }
+  function stopMusic() {
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+  }
 
   muteBtn.addEventListener('click', () => {
     muted = !muted;
@@ -584,6 +608,7 @@
 
   function endGame() {
     gameRunning = false;
+    stopMusic();
     sfxGameOver();
     saveScoreToLeaderboard(playerName, score, MODES[selectedMode].name);
     resultsMeta.textContent = playerName + ' · ' + MODES[selectedMode].name;
@@ -773,6 +798,7 @@
     sfxClick();
     resetGame();
     Object.values(screens).forEach(s => s.classList.remove('active'));
+    startMusic();
     if (!animId) loop();
   }
 
